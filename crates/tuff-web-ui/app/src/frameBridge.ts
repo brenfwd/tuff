@@ -2,7 +2,7 @@
 // The frame is an opaque origin with no network: everything a plugin page can
 // do to the panel goes through this bridge, which only forwards calls scoped
 // to the page's own plugin.
-import type { PanelPageInfo } from "./sdk/context";
+import type { PanelBytes, PanelPageInfo } from "./sdk/context";
 
 export const MAX_SUBSCRIPTIONS = 32;
 export const MAX_BODY = 4 * 1024 * 1024;
@@ -16,8 +16,16 @@ export interface ApiRequest {
   body?: string;
 }
 
+export interface BytesRequest {
+  type: "bytes";
+  id: number;
+  path: string;
+  etag?: string;
+}
+
 export type FrameMessage =
   | { type: "ready" }
+  | BytesRequest
   | ApiRequest
   | { type: "subscribe"; sid: number; topics: string[]; names: string[] }
   | { type: "unsubscribe"; sid: number }
@@ -28,6 +36,8 @@ export type HostMessage =
   | { type: "init"; page: PanelPageInfo; principal: { kind: string; name: string }; scopes: string[]; module: string; styles: string[]; dark: boolean }
   | { type: "api-result"; id: number; ok: true; value: unknown }
   | { type: "api-result"; id: number; ok: false; status: number; message: string }
+  | { type: "bytes-result"; id: number; ok: true; value: PanelBytes }
+  | { type: "bytes-result"; id: number; ok: false; status: number; message: string }
   | { type: "event"; sid: number; name: string; data: string };
 
 /** True when `path` addresses the page's own plugin API, with no way to
@@ -67,6 +77,7 @@ export interface BridgeDeps {
   page: PanelPageInfo;
   post(message: HostMessage): void;
   api(path: string, init: RequestInit): Promise<unknown>;
+  bytes(path: string, etag?: string): Promise<PanelBytes>;
   subscribe(topics: string[], names: string[], handler: (name: string, data: string) => void): () => void;
   toast(message: string, kind?: "info" | "error"): void;
   setHeight(value: number): void;
@@ -84,6 +95,9 @@ export class HostBridge {
     switch (msg.type) {
       case "api":
         void this.api(msg);
+        break;
+      case "bytes":
+        void this.bytes(msg);
         break;
       case "subscribe":
         this.subscribe(msg);
@@ -127,6 +141,19 @@ export class HostBridge {
     } catch (e) {
       const status = e && typeof e === "object" && "status" in e ? Number((e as { status: unknown }).status) : 0;
       fail(status, e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  private async bytes(msg: BytesRequest) {
+    const { id } = msg;
+    const fail = (status: number, message: string) => this.deps.post({ type: "bytes-result", id, ok: false, status, message });
+    if (!allowedApiPath(this.deps.page.id, msg.path)) return fail(403, "the page may only call its own plugin API");
+    if (msg.etag !== undefined && (typeof msg.etag !== "string" || msg.etag.length > 256)) return fail(400, "bad etag");
+    try {
+      const value = await this.deps.bytes(msg.path, msg.etag);
+      this.deps.post({ type: "bytes-result", id, ok: true, value });
+    } catch (e) {
+      fail(0, e instanceof Error ? e.message : String(e));
     }
   }
 

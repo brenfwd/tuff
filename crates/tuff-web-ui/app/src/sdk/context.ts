@@ -16,6 +16,14 @@ export interface PanelPageInfo {
   styles: string[];
 }
 
+export interface PanelBytes {
+  status: number;
+  ok: boolean;
+  etag?: string;
+  retryAfter?: string;
+  data: ArrayBuffer;
+}
+
 export type PanelEventHandler = (event: string, data: string) => void;
 
 export interface PanelContext {
@@ -26,6 +34,10 @@ export interface PanelContext {
    * with the CSRF header on anything but GET. Rejects with an Error that
    * carries `status` on a non-2xx answer. */
   api<T = unknown>(path: string, init?: RequestInit): Promise<T>;
+  /** Binary GET under /admin/api/v1 (plugin APIs only). `etag` is sent as
+   * If-None-Match. Resolves with the status for any answer, 304 and errors
+   * included; rejects only when the request cannot be made. */
+  bytes(path: string, etag?: string): Promise<PanelBytes>;
   /** Listens for events `names` on `topics` (plugin topics are
    * plugin.<page id>.<name>) over the page's one shared event stream.
    * A `resync` event means events were missed: refetch. Returns the

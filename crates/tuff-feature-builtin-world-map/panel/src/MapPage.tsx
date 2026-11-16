@@ -14,7 +14,7 @@ import {
 import { type Area, type Grip, type ShapeKind, MAX_RADIUS, chunkCount, dragTo, grab, handles } from "./shape";
 
 const API = "/plugins/world-map";
-const TILES_URL = "/admin/api/v1/plugins/world-map/tiles";
+const TILES_PATH = `${API}/tiles`;
 const TILES_TOPIC = "plugin.world-map.tiles";
 const MARKERS_TOPIC = "plugin.world-map.markers";
 const PREGEN_TOPIC = "plugin.world-map.pregen";
@@ -157,25 +157,24 @@ export function MapPage({ ctx }: { ctx: PanelContext }) {
       if (tile.loading || !tile.stale || now < tile.retryAt || fetching.current >= MAX_FETCHES) return;
       tile.loading = true;
       fetching.current++;
-      const headers: Record<string, string> = {};
-      if (tile.etag) headers["If-None-Match"] = tile.etag;
       const done = () => {
         tile.loading = false;
         fetching.current--;
         redraw();
       };
-      fetch(`${TILES_URL}/${key}.png`, { headers, credentials: "same-origin", cache: "no-store" })
+      ctx
+        .bytes(`${TILES_PATH}/${key}.png`, tile.etag)
         .then(async (resp) => {
           if (resp.status === 304) {
             tile.stale = false;
           } else if (resp.ok) {
-            const bitmap = await createImageBitmap(await resp.blob());
+            const bitmap = await createImageBitmap(new Blob([resp.data]));
             tile.bitmap?.close();
             tile.bitmap = bitmap;
-            tile.etag = resp.headers.get("etag") ?? undefined;
+            tile.etag = resp.etag;
             tile.stale = false;
           } else {
-            const after = Number(resp.headers.get("retry-after") ?? "2");
+            const after = Number(resp.retryAfter ?? "2");
             tile.retryAt = performance.now() + Math.max(1, after) * 1000;
           }
         })
@@ -184,7 +183,7 @@ export function MapPage({ ctx }: { ctx: PanelContext }) {
         })
         .finally(done);
     },
-    [redraw],
+    [ctx, redraw],
   );
 
   useEffect(
