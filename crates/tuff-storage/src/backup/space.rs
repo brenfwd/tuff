@@ -34,10 +34,6 @@ mod imp {
             }
             stats.assume_init()
         };
-        #[allow(
-            clippy::unnecessary_cast,
-            reason = "the cast type differs between platforms, and only some flag it"
-        )]
         let (blocks, size) = (stats.f_bavail as u64, stats.f_frsize as u64);
         Some(blocks.saturating_mul(size))
     }
