@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, Session } from "../api";
+import { api, apiBytes, Session } from "../api";
 import { HostBridge, type HostMessage } from "../frameBridge";
 import { openEventSource, PageEvents, Toast } from "../plugins";
 import type { PanelPageInfo } from "../sdk/context";
@@ -27,6 +27,7 @@ export function PluginPage({ page, session, toast }: { page: PanelPageInfo; sess
       page,
       post,
       api: (path, init) => api(path, init),
+      bytes: apiBytes,
       subscribe: (topics, names, handler) => events.subscribe(topics, names, handler),
       toast,
       setHeight,

@@ -1,4 +1,4 @@
-import { api, Session } from "./api";
+import { api, apiBytes, Session } from "./api";
 import type { PanelContext, PanelEventHandler, PanelPageInfo } from "./sdk/context";
 
 export interface EventSourceLike {
@@ -80,6 +80,7 @@ export function makeContext(
     principal: session.principal,
     scopes: [...session.scopes],
     api: <T,>(path: string, init?: RequestInit) => api<T>(path, init),
+    bytes: apiBytes,
     events: (topics: string[], names: string[], handler: PanelEventHandler) =>
       events.subscribe(topics, names, handler),
     toast,

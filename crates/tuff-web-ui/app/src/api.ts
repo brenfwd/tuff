@@ -22,6 +22,19 @@ export class ApiError extends Error {
   }
 }
 
+export async function apiBytes(path: string, etag?: string) {
+  const headers = new Headers();
+  if (etag) headers.set("if-none-match", etag);
+  const resp = await fetch(API + path, { headers, credentials: "same-origin", cache: "no-store" });
+  return {
+    status: resp.status,
+    ok: resp.ok,
+    etag: resp.headers.get("etag") ?? undefined,
+    retryAfter: resp.headers.get("retry-after") ?? undefined,
+    data: await resp.arrayBuffer(),
+  };
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined) headers.set("content-type", "application/json");

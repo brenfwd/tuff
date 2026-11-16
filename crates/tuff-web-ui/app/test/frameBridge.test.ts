@@ -48,6 +48,10 @@ function bridge() {
       if (path.endsWith("/boom")) throw Object.assign(new Error("nope"), { status: 409 });
       return { ok: true };
     },
+    bytes: async (path, etag) => {
+      calls.push([path, { headers: etag ? { etag } : {} }]);
+      return { status: 200, ok: true, data: new ArrayBuffer(1) };
+    },
     subscribe: (topics, _names, handler) => {
       const s = { topics, off: false, fire: handler };
       subs.push(s);

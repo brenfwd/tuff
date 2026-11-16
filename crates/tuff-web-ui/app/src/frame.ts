@@ -4,7 +4,7 @@
 // the page context's calls to the shell over postMessage.
 import "./index.css";
 import { exposeShared } from "./sdk/shared";
-import type { Mount, PanelContext, PanelEventHandler } from "./sdk/context";
+import type { Mount, PanelBytes, PanelContext, PanelEventHandler } from "./sdk/context";
 import type { HostMessage } from "./frameBridge";
 
 exposeShared();
@@ -28,6 +28,12 @@ function context(init: Extract<HostMessage, { type: "init" }>): PanelContext {
         pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
         const body = typeof request?.body === "string" ? request.body : undefined;
         send({ type: "api", id, path, method: request?.method, body });
+      }),
+    bytes: (path: string, etag?: string) =>
+      new Promise<PanelBytes>((resolve, reject) => {
+        const id = nextId++;
+        pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+        send({ type: "bytes", id, path, etag });
       }),
     events: (topics: string[], names: string[], handler: PanelEventHandler) => {
       const sid = nextId++;
@@ -80,7 +86,7 @@ window.addEventListener("message", (e: MessageEvent) => {
     if (started) return;
     started = true;
     void start(msg);
-  } else if (msg.type === "api-result") {
+  } else if (msg.type === "api-result" || msg.type === "bytes-result") {
     const call = pending.get(msg.id);
     if (!call) return;
     pending.delete(msg.id);
